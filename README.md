@@ -1,6 +1,8 @@
 # Codex-free-service
 
-**Codex Relay** 是面向 Sub2API 的单容器 OpenAI HTTP 服务。在 Sub2API 填写自定义 Base URL，账号代理留空。通过管理台统一添加、测速和切换出口代理。
+**将 GPT 免费 API 额度用于 Codex。** 通过 Sub2API 和 Codex Relay，你可以用 OpenAI 账号已有的免费 API 额度抵扣符合条件的 Codex 编程请求费用。
+
+Codex Relay 只需一个 Docker 容器。在 Sub2API 填写自定义 Base URL 和对应的 OpenAI API Key，账号代理留空。通过管理台统一添加、测速和切换出口代理。
 
 Sub2API 负责账号、API Key、计费与重试。Codex Relay 按请求使用 Key，不保存 Key。**没有可用出口时，请求会失败，服务不会直连 OpenAI。**
 
@@ -23,11 +25,14 @@ Sub2API 负责账号、API Key、计费与重试。Codex Relay 按请求使用 K
 一个实例可以保存多个代理，同时只启用一个出口。切换影响新请求，已有流式响应可继续完成。转发保留 SSE、工具调用和用量字段。支持的端点和请求处理规则见[接口说明](docs/operations.md#接口与请求处理)。
 
 > [!IMPORTANT]
-> 请使用有权访问目标模型的 OpenAI 官方 API Key。费用和赠送额度由上游账号决定，本项目不提供免费额度。
+> 免费额度指 OpenAI API 组织已获赠的额度，与 ChatGPT 免费版的对话次数分开计算。请使用该组织的 API Key。额度用完或请求不符合赠送条件时，可能产生费用，实际抵扣以 OpenAI 账单为准。
 
 ## Docker 部署
 
 准备 Docker Engine、Compose v2 和一个能访问 OpenAI API 的出口代理。以下配置适用于 Sub2API 和本服务运行在同一台 Docker 主机的情况。
+
+> [!WARNING]
+> Compose 默认在宿主机所有网络接口发布管理台（8787）和 API（8788）。两个端口都使用明文 HTTP。部署前请用安全组限制访问来源，跨公网访问请使用 HTTPS 或 SSH 隧道。
 
 > [!IMPORTANT]
 > 从 v0.1.1 双容器版升级时，请先[迁移旧数据](docs/operations.md#从旧版迁移)。新版把管理员和代理配置写入部署文件旁的 `./data/`，不会自动读取旧命名卷。
@@ -48,9 +53,9 @@ cat ./data/admin-password
 
 默认拉取 `latest`。要固定版本，在运行上述 Compose 命令前，在同一目录的 `.env` 中设置 `IMAGE_TAG=v0.2.0`。如需自行构建或发布镜像，参阅[镜像发布与升级](docs/operations.md#镜像发布与升级)。
 
-首次启动时，容器显示 `healthy` 后，打开 [http://127.0.0.1:8787](http://127.0.0.1:8787)。账号为 `admin`，密码为最后一条命令输出的随机值。首次登录后请在「管理员」中修改密码。
+容器显示 `healthy` 后，在宿主机打开 [http://127.0.0.1:8787](http://127.0.0.1:8787)，或在可信内网中访问 `http://服务器IP:8787`。账号为 `admin`，密码为最后一条命令输出的随机值。首次登录后请在「管理员」中修改密码。
 
-配置保存在 `./data/settings.json`，重建容器后仍然有效。宿主机的管理端口仅绑定回环地址。部署在远程服务器时，可在本机运行 `ssh -L 8787:127.0.0.1:8787 user@server`，再打开上面的地址。需要预设密码或修改端口时，参阅[环境变量](docs/operations.md#环境变量)。
+配置保存在 `./data/settings.json`，重建容器后仍然有效。需要预设密码、修改端口或限制监听地址时，参阅[环境变量与端口配置](docs/operations.md#环境变量)。
 
 ### 2. 添加出口代理
 
@@ -68,6 +73,7 @@ cat ./data/admin-password
 | --- | --- |
 | 同一 Docker 网络中的容器 | `http://codex-free-service:8080/v1` |
 | 直接运行在同一台宿主机上 | `http://127.0.0.1:8788/v1` |
+| 可信内网中的另一台主机 | `http://服务器IP:8788/v1` |
 
 如果 Sub2API 运行在 Docker 中，将它加入服务网络。已加入 `codex-entry` 的容器无需重复连接。以下示例假设容器名为 `sub2api`。
 

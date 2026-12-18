@@ -10,10 +10,12 @@
 | --- | --- | --- |
 | `IMAGE_TAG` | `latest` | 服务镜像标签，例如 `v0.2.0`。仅用于镜像部署 |
 | `ADMIN_PASSWORD` | 留空 | 仅首次初始化有效。预设 12–128 个字符时不会生成密码文件 |
-| `API_PORT` | `8788` | 宿主机回环地址上的 API 端口，容器内始终使用 8080 |
-| `ADMIN_PORT` | `8787` | 管理台在宿主机回环地址上的端口 |
+| `API_PORT` | `8788` | 宿主机的 API 端口，映射到容器内的 8080 |
+| `ADMIN_PORT` | `8787` | 宿主机的管理台端口，映射到容器内的 8787 |
 | `ENTRY_NETWORK` | `codex-entry` | Sub2API 与转发服务共享的网络名 |
 | `SECURE_COOKIE` | `false` | 通过 HTTPS 访问管理台时设为 `true`，反向代理需保留原始 Host |
+
+Compose 默认向宿主机所有网络接口发布两个端口。可信内网中可使用 `http://服务器IP:8787` 打开管理台，API 的 Base URL 为 `http://服务器IP:8788/v1`。请限制访问来源，避免通过公网明文传输密码和 API Key。若只允许宿主机访问管理台，把部署文件中该端口的映射改为 `"127.0.0.1:${ADMIN_PORT:-8787}:8787"`，再重新创建容器。
 
 默认账号为 `admin`。未预设密码时，首次启动生成 `/data/admin-password`。修改密码会删除初始密码文件并使所有会话失效。`./data/settings.json` 已经存在时，修改 `ADMIN_PASSWORD` 不会重置密码。
 

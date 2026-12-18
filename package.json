@@ -1,7 +1,7 @@
 {
   "name": "codex-free-service",
   "version": "0.2.0",
-  "description": "Single-container OpenAI HTTP relay for Sub2API with selectable outbound proxies, SSE streaming and a web console",
+  "description": "将 GPT 免费 API 额度用于符合条件的 Codex 编程请求。支持 Sub2API 直连、出口代理管理、SSE 流式响应和 Docker 单容器部署。",
   "type": "module",
   "main": "./opencode.mjs",
   "exports": {

@@ -16,8 +16,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SECURE_COOKIE: ${SECURE_COOKIE:-false}
     ports:
-      - "127.0.0.1:${API_PORT:-8788}:8080"
-      - "127.0.0.1:${ADMIN_PORT:-8787}:8787"
+      - "${API_PORT:-8788}:8080"
+      - "${ADMIN_PORT:-8787}:8787"
     volumes:
       - ./data:/data
     networks: [entry]
