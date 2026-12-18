@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!lib/
+!src/
+!vendor/
+!web/
+!LICENSE
+!NOTICE

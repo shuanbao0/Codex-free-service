@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codex Relay · 管理台</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="route" viewBox="0 0 24 24"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 6h10a3 3 0 0 1 0 6H6a3 3 0 0 0 0 6h10"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><path d="M3 7h6m4 0h8M3 17h11m4 0h3"/><circle cx="11" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></symbol>
+  <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
+  <symbol id="exit" viewBox="0 0 24 24"><path d="M10 4H4v16h6m6-13 5 5-5 5m5-5H9"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.8 6M20 4v6h-6"/></symbol>
+  <symbol id="node" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.5M7 17h.5"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 11l2.2 2.2 4-4"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></symbol>
+</svg>
+
+<main id="signin" hidden>
+  <form id="login" class="panel">
+    <div class="brand"><img src="/mark.svg" alt="">Codex Relay</div>
+    <h1>登录管理台</h1>
+    <label>管理员账号<input name="username" autocomplete="username" value="admin" required></label>
+    <label for="pass">密码</label>
+    <div class="password">
+      <input id="pass" name="password" type="password" placeholder="输入管理密码" autocomplete="current-password" required>
+      <button class="icon" type="button" id="reveal" aria-label="显示密码" title="显示密码" aria-pressed="false"><svg><use href="#eye"/></svg></button>
+    </div>
+    <p class="error" role="alert" id="login-error"></p>
+    <button class="primary full">登录</button>
+  </form>
+</main>
+
+<div id="console" hidden>
+  <header><div class="wrap">
+    <div class="brand"><img src="/mark.svg" alt="">Codex Relay</div>
+    <nav aria-label="管理台">
+      <button data-page="proxies" aria-current="page"><svg><use href="#route"/></svg>出口代理</button>
+      <button data-page="limits"><svg><use href="#settings"/></svg>服务设置</button>
+      <button data-page="account"><svg><use href="#person"/></svg>管理员</button>
+    </nav>
+    <button id="logout"><svg><use href="#exit"/></svg>退出登录</button>
+  </div></header>
+  <main class="wrap">
+    <section id="proxies">
+      <div class="heading">
+        <h1>出口代理</h1>
+        <button class="primary" id="add"><svg><use href="#plus"/></svg>添加代理</button>
+      </div>
+      <div class="columns">
+        <div>
+          <section class="panel">
+            <div class="bar"><h2>代理列表 <span id="count"></span></h2>
+              <button id="pause" hidden>暂停转发</button>
+            </div>
+            <div id="empty">
+              <svg viewBox="0 0 160 88" aria-hidden="true">
+                <path d="M19 43h122M80 16v56" stroke="#b3cdc6" stroke-dasharray="3 5"/>
+                <circle cx="80" cy="43" r="39" stroke="#d2e3df" stroke-dasharray="2 6"/>
+                <circle cx="19" cy="43" r="5" fill="#ebfaf4"/><circle cx="141" cy="43" r="5" fill="#ebfaf4"/>
+                <rect x="54" y="17" width="52" height="52" rx="14" fill="#e6f6ef" stroke="#c3e7da"/>
+                <use href="#node" x="63" y="26" width="34" height="34"/>
+              </svg>
+              <h3>还没有出口代理</h3>
+              <p>添加第一个代理后，服务会自动启用它。</p>
+            </div>
+            <div id="list"></div>
+          </section>
+          <section class="panel" id="activity">
+            <div class="bar"><h2>请求概况</h2><button id="reload"><svg><use href="#refresh"/></svg>刷新</button></div>
+            <div class="numbers">
+              <div>累计请求<strong id="total"></strong></div>
+              <div>处理中<strong id="pending"></strong></div>
+              <div>最近响应<strong id="code"></strong></div>
+            </div>
+            <p id="last"></p>
+          </section>
+        </div>
+        <aside class="panel">
+          <div class="bar"><h2>请求链路</h2><span id="state" class="badge"></span></div>
+          <ol>
+            <li><i><svg><use href="#route"/></svg></i><div>Sub2API<span id="peer"></span></div></li>
+            <li><i><svg><use href="#shield"/></svg></i><div>受信入口<span id="entry"></span></div></li>
+            <li><i><svg><use href="#node"/></svg></i><div>当前出口<span id="exit-name"></span></div></li>
+            <li><i><svg><use href="#globe"/></svg></i><div>OpenAI API<span>api.openai.com</span></div></li>
+          </ol>
+          <p class="note">仅通过选定的代理转发。出口不可用时，请求将失败，不会自动直连。</p>
+        </aside>
+      </div>
+    </section>
+    <section id="limits" hidden>
+      <div class="heading"><h1>服务设置</h1></div>
+      <form id="options" class="panel form">
+        <h2>转发限制</h2>
+        <label>请求超时（秒）<input type="number" name="timeout" min="1" max="3600" required></label>
+        <p>从连接上游到响应结束，最长 3600 秒。</p>
+        <label>请求体上限（MiB）<input type="number" name="maxBodyMB" min="1" max="512" required></label>
+        <p>允许 1 至 512 MiB。超过限制的请求会收到 HTTP 413。</p>
+        <button class="primary">保存设置</button>
+      </form>
+    </section>
+    <section id="account" hidden>
+      <div class="heading"><h1>管理员</h1></div>
+      <form id="change" class="panel form">
+        <h2>修改密码</h2>
+        <label>账号<input value="admin" readonly autocomplete="username"></label>
+        <label>当前密码<input name="current" type="password" autocomplete="current-password" required></label>
+        <label>新密码<input name="next" type="password" autocomplete="new-password" required minlength="12" maxlength="128"></label>
+        <label>确认新密码<input name="repeat" type="password" autocomplete="new-password" required></label>
+        <p>请使用 12 至 128 个字符。修改后，所有设备需重新登录。</p>
+        <button class="primary">修改密码</button>
+      </form>
+    </section>
+  </main>
+</div>
+
+<dialog id="editor" aria-labelledby="edit-title">
+  <form id="edit" class="form" autocomplete="off">
+    <div class="bar"><h2 id="edit-title"></h2><button type="button" class="icon" id="close" aria-label="关闭" title="关闭"><svg><use href="#close"/></svg></button></div>
+    <label>代理名称<input name="name" maxlength="48" placeholder="例如，东京主线路" required autofocus></label>
+    <div class="pair">
+      <label>协议<select name="protocol"><option value="http">HTTP</option><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></label>
+      <label>端口<input type="number" name="port" min="1" max="65535" placeholder="3128" required></label>
+    </div>
+    <label>IP 地址或主机名<input name="host" placeholder="192.0.2.10" required></label>
+    <div class="pair">
+      <label>用户名（可选）<input name="username" autocomplete="off"></label>
+      <label>密码（可选）<input name="password" type="password" autocomplete="new-password"></label>
+    </div>
+    <p id="proxy-hint"></p>
+    <p class="error" role="alert" id="edit-error"></p>
+    <div class="actions"><button type="button" id="cancel">取消</button><button class="primary">保存代理</button></div>
+  </form>
+</dialog>
+<template id="row">
+  <article>
+    <div class="row-title"><h3></h3><span class="badge active">当前出口</span></div>
+    <code></code>
+    <div class="tools">
+      <button data-action="probe">测试连接</button>
+      <button data-action="activate">启用</button>
+      <button data-action="edit">编辑</button>
+      <button class="icon danger" data-action="delete" title="删除代理" aria-label="删除代理"><svg><use href="#trash"/></svg></button>
+    </div>
+    <p class="result" role="status"></p>
+  </article>
+</template>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
