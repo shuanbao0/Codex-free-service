@@ -13,6 +13,7 @@
     "docs",
     "Dockerfile",
     "compose.yaml",
+    "docker-compose.deploy.yml",
     ".dockerignore",
     ".env.example",
     "index.mjs",

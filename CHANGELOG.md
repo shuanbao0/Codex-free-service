@@ -1,5 +1,10 @@
 # 更新记录
 
+## 2026-12-18 · 镜像发布与部署
+
+- 新增 Docker Hub 手动发布工作流，支持 Linux AMD64 与 ARM64，发布后分别拉取并启动验证。
+- 新增独立的 [Compose 部署文件](docker-compose.deploy.yml)。支持使用 `IMAGE_TAG` 选择版本，保留本地源码构建方式。
+
 ## 2026-12-18 · HTTP 服务首次发布
 
 - 增加独立的 HTTP 转发服务和限定目标的入口代理，支持 Docker Compose 部署。

@@ -29,17 +29,22 @@ Sub2API 负责账号、API Key、计费与重试。Codex Relay 按请求使用 K
 
 准备 Docker Engine、Compose v2 和一个能访问 OpenAI API 的出口代理。以下配置适用于 Sub2API 和本服务运行在同一台 Docker 主机的情况。
 
-### 1. 启动服务
+### 1. 拉取镜像并启动
+
+[Docker Hub 镜像](https://hub.docker.com/r/shuanbaoai/codex-free-service) 支持 Linux AMD64 和 ARM64。入口代理与转发服务共用一个镜像。只需下载[部署文件](docker-compose.deploy.yml)，无需克隆源码。
 
 ```sh
-git clone https://github.com/shuanbao0/Codex-free-service.git
-cd Codex-free-service
-docker compose up -d --build --wait
-docker compose ps
-docker compose exec codex-free-service cat /data/admin-password
+mkdir -p codex-relay && cd codex-relay
+curl -fsSLO https://raw.githubusercontent.com/shuanbao0/Codex-free-service/main/docker-compose.deploy.yml
+docker compose -f docker-compose.deploy.yml pull
+docker compose -f docker-compose.deploy.yml up -d --wait
+docker compose -f docker-compose.deploy.yml ps
+docker compose -f docker-compose.deploy.yml exec codex-free-service cat /data/admin-password
 ```
 
-两个容器都显示 `healthy` 后，打开 [http://127.0.0.1:8787](http://127.0.0.1:8787)。账号为 `admin`，密码为最后一条命令输出的随机值。首次登录后请在「管理员」中修改密码。
+默认拉取 `latest`。要固定版本，在运行上述 Compose 命令前，在同一目录的 `.env` 中设置 `IMAGE_TAG=v0.1.1`。如需自行构建或发布镜像，参阅[镜像发布与升级](docs/operations.md#镜像发布与升级)。
+
+首次启动时，两个容器都显示 `healthy` 后，打开 [http://127.0.0.1:8787](http://127.0.0.1:8787)。账号为 `admin`，密码为最后一条命令输出的随机值。首次登录后请在「管理员」中修改密码。
 
 默认只有本机能打开管理台。部署在远程服务器时，可在本机运行 `ssh -L 8787:127.0.0.1:8787 user@server`，再打开上面的地址。需要预设密码或修改端口时，参阅[环境变量](docs/operations.md#环境变量)。
 

@@ -1,0 +1,147 @@
+name: Build & Push Docker image
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag (also publishes latest and sha-<commit>)
+        type: string
+        required: true
+        default: v0.1.1
+      push:
+        description: Push to Docker Hub (uncheck for a build-only dry run)
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-relay-docker-publish
+  cancel-in-progress: false
+
+env:
+  IMAGE: shuanbaoai/codex-free-service
+  IMAGE_TAG: ${{ inputs.tag }}
+  COMPOSE_FILE: docker-compose.deploy.yml
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Validate release inputs
+        env:
+          PUBLISH: ${{ inputs.push }}
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ || "$IMAGE_TAG" == latest || "$IMAGE_TAG" == sha-* ]]; then
+            echo "::error::Provide a Docker tag such as v0.1.1. The latest and sha-* tags are reserved."
+            exit 1
+          fi
+          if [[ "$PUBLISH" == true && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Only main can publish to Docker Hub."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Test service and deployment configuration
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          docker compose config --quiet
+          test "$(docker compose config --images | sort -u)" = "$IMAGE:$IMAGE_TAG"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to Docker Hub
+        if: inputs.push
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Set image tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=${{ inputs.tag }}
+            type=raw,value=latest
+            type=sha,format=short,prefix=sha-
+      - name: Build both Linux architectures
+        id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ inputs.push }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=codex-free-service
+          cache-to: type=gha,mode=max,scope=codex-free-service
+      - name: Summarize published image
+        if: inputs.push
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          printf '### Published to Docker Hub\n\n```\n%s\n%s@%s\n```\n' "$TAGS" "$IMAGE" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    if: inputs.push
+    needs: build
+    name: Pull and boot on ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pull from Docker Hub and verify architecture and commit
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker compose pull
+          ref="$IMAGE:$IMAGE_TAG"
+          test "$(docker image inspect "$ref" --format '{{.Architecture}}')" = "$ARCH"
+          test "$(docker image inspect "$ref" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+      - name: Check management UI and proxy chain without an OpenAI key
+        run: |
+          docker compose up -d --no-build --pull never --wait --wait-timeout 90
+          docker compose ps
+          curl -fsS http://127.0.0.1:8787/ | grep -q 'Codex Relay'
+          docker run --rm --pull never --network codex-entry -i "$IMAGE:$IMAGE_TAG" node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import http from 'node:http';
+          import { once } from 'node:events';
+          const target = 'codex-free-service:8080';
+          const request = http.get({
+            hostname: 'codex-ingress', port: 3128, path: 'http://' + target + '/v1/models',
+            headers: { host: target, authorization: 'Bearer smoke-test' },
+            signal: AbortSignal.timeout(10000),
+          });
+          const [response] = await once(request, 'response');
+          let body = '';
+          for await (const chunk of response) body += chunk;
+          assert.equal(response.statusCode, 503);
+          assert.equal(JSON.parse(body).error.message, 'No active outbound proxy');
+          console.log('Ingress reached the relay. No active proxy, no upstream request.');
+          JS
+      - name: Remove temporary deployment
+        if: always()
+        run: docker compose down --volumes

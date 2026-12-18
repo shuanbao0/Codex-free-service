@@ -1,19 +1,39 @@
 # Codex Relay 配置与排错
 
-[返回部署指南](../README.md) · [管理台截图](images/dashboard.png) · [Compose 配置](../compose.yaml)
+[返回部署指南](../README.md) · [管理台截图](images/dashboard.png) · [镜像部署](../docker-compose.deploy.yml) · [源码构建](../compose.yaml)
 
 ## 环境变量
 
-在仓库根目录将 [`.env.example`](../.env.example) 复制为 `.env`，按需设置。更新 Compose 环境变量后执行 `docker compose up -d --build --wait`。
+在部署文件所在目录创建 `.env`，参照 [`.env.example`](../.env.example) 按需设置。修改后执行 `docker compose -f docker-compose.deploy.yml up -d --wait`。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
+| `IMAGE_TAG` | `latest` | 两个容器共用的镜像标签，例如 `v0.1.1`。仅用于镜像部署 |
 | `ADMIN_PASSWORD` | 留空 | 仅首次初始化有效。预设 12–128 个字符时不会生成密码文件 |
 | `ADMIN_PORT` | `8787` | 管理台在宿主机回环地址上的端口 |
 | `ENTRY_NETWORK` | `codex-entry` | Sub2API 与入口代理共享的网络名 |
 | `SECURE_COOKIE` | `false` | 通过 HTTPS 访问管理台时设为 `true`，反向代理需保留原始 Host |
 
 默认账号为 `admin`。未预设密码时，首次启动生成 `/data/admin-password`。修改密码会删除初始密码文件并使所有会话失效。配置卷已经存在时，修改 `ADMIN_PASSWORD` 不会重置密码。
+
+## 镜像发布与升级
+
+[发布工作流](https://github.com/shuanbao0/Codex-free-service/actions/workflows/docker-publish.yml) 由维护者手动运行。普通推送和拉取请求只运行测试，不会发布镜像。
+
+1. 在 GitHub Actions 的 **Build & Push Docker image** 中选择 **Run workflow** 和 `main` 分支。
+2. 输入一个新版本标签，例如 `v0.1.1`。取消勾选 `push` 可进行双架构试构建，不登录 Docker Hub，也不上传镜像。
+3. 勾选 `push` 后，工作流使用 GitHub Actions Secrets 中的 `DOCKERHUB_USERNAME` 和 `DOCKERHUB_TOKEN`，向 `shuanbaoai/codex-free-service` 发布版本标签、`latest` 和 `sha-<七位提交号>`。上传令牌仅用于发布，无需设置在部署服务器上。
+4. 上传后，AMD64 和 ARM64 运行器会分别拉取版本镜像，核对架构和源码提交号，并启动两个容器。检查管理台和未配置出口时的 503 响应，无需 OpenAI Key。请确认两个验证任务都通过后再升级。
+
+升级时先备份配置卷，在 `.env` 中选择新标签，再执行以下命令。要回滚镜像，恢复之前的 `IMAGE_TAG` 并再次执行。查看[镜像标签](https://hub.docker.com/r/shuanbaoai/codex-free-service/tags)可找到历史版本。
+
+```sh
+docker compose -f docker-compose.deploy.yml pull
+docker compose -f docker-compose.deploy.yml up -d --wait
+docker compose -f docker-compose.deploy.yml ps
+```
+
+如需自行构建，可在仓库根目录运行 `docker compose -f compose.yaml up -d --build --wait`。两种部署方式默认共用项目名、网络及设置卷，切换时请保留原来的项目名和环境变量。
 
 ## 持久网络配置
 
@@ -83,16 +103,16 @@ API 请求需携带 `Authorization: Bearer <OpenAI API Key>`。POST 接受未压
 ## 维护与数据
 
 ```sh
-docker compose ps
-docker compose logs --tail=100
-docker compose exec codex-free-service node -e "fetch('http://127.0.0.1:8080/health').then(r=>r.text()).then(console.log)"
+docker compose -f docker-compose.deploy.yml ps
+docker compose -f docker-compose.deploy.yml logs --tail=100
+docker compose -f docker-compose.deploy.yml exec codex-free-service node -e "fetch('http://127.0.0.1:8080/health').then(r=>r.text()).then(console.log)"
 ```
 
 `/health` 检查进程是否存活，`configured` 表示是否选择了出口。它不会访问 OpenAI，也不代表出口已通过测试。管理台的请求统计在进程重启后归零。
 
 服务将设置写入命名卷中的 `/data/settings.json`，文件权限为 0600。管理密码使用 scrypt 散列，代理凭据以可读取形式保存在卷内。请限制数据卷和备份的访问，一个目录仅供一个进程写入。服务不记录 API Key、提示词或响应正文。
 
-使用 `docker compose stop` 暂停服务并保留配置。更新时可执行 `git pull --ff-only` 和 `docker compose up -d --build --wait`。移除入口网络前先断开外部容器。请避免执行 `docker compose down -v`，该命令会删除配置卷。
+使用 `docker compose -f docker-compose.deploy.yml stop` 暂停服务并保留配置。移除入口网络前先断开外部容器。请避免执行 `docker compose down -v`，该命令会删除配置卷。
 
 ## 本机开发
 
