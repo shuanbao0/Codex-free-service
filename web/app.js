@@ -100,7 +100,6 @@ function render(data) {
   byId('state').classList.toggle('active', Boolean(active));
   byId('state').textContent = active ? '已启用' : proxies.length ? '已暂停' : '待配置';
   byId('exit-name').textContent = active?.name || '未启用';
-  byId('entry').textContent = stats.ingress;
   byId('peer').textContent = stats.last ? '最近来源 ' + stats.last.peer : '等待首个请求';
   byId('total').textContent = stats.total;
   byId('pending').textContent = stats.pending;

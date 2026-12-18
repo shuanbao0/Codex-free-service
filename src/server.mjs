@@ -1,10 +1,9 @@
 import { createServer } from 'node:http';
-import { lookup } from 'node:dns/promises';
 import { pipeline } from 'node:stream/promises';
 import { createCleanFetch } from '../lib/adapter.mjs';
 import { createTransport } from './transport.mjs';
 
-export function fail(res, status, message) {
+function fail(res, status, message) {
   if (res.headersSent) return res.destroy();
   res.writeHead(status, { 'content-type': 'application/json', connection: 'close' });
   const type = status === 401 ? 'authentication_error' : status < 500 ? 'invalid_request_error' : 'relay_error';
@@ -22,15 +21,8 @@ async function readBody(req, limit) {
   return Buffer.concat(chunks, size);
 }
 
-async function matches(peer, expected) {
-  if (peer === expected) return true;
-  const addresses = await lookup(expected, { all: true }).catch(() => []);
-  return addresses.some(({ address }) => address === peer);
-}
-
-export function createRelay(settings, stats, ingressHost, tls) {
+export function createRelay(settings, stats, tls) {
   const transport = createTransport(tls);
-  stats.ingress = ingressHost;
   stats.total = 0;
   stats.pending = 0;
   async function handle(req, res) {
@@ -40,7 +32,6 @@ export function createRelay(settings, stats, ingressHost, tls) {
     }
     if (!req.url.startsWith('/v1/') || /[\\#]|(?:^|\/)\.{1,2}(?:\/|$)/.test(req.url)) return fail(res, 404, 'Unknown endpoint');
     const peer = req.socket.remoteAddress.replace(/^::ffff:/, '');
-    if (!await matches(peer, ingressHost)) return fail(res, 403, 'Untrusted ingress');
     const key = req.headers.authorization?.match(/^Bearer ([!-~]+)$/i)?.[1];
     if (!key) return fail(res, 401, 'Bearer API key required');
     const controller = new AbortController();

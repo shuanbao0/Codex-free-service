@@ -2,7 +2,7 @@
 
 ## Codex-free-service
 
-[shuanbao0](https://github.com/shuanbao0) 维护本仓库的独立 HTTP 服务、入口与出口代理、管理界面、Docker 部署及集成测试。
+[shuanbao0](https://github.com/shuanbao0) 维护本仓库的独立 HTTP 服务、出口代理、管理界面、Docker 部署及集成测试。
 
 ## 上游贡献
 

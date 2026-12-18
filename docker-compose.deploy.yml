@@ -1,46 +1,27 @@
-# Standalone deployment. Both processes use the same published image.
-# docker compose -f docker-compose.deploy.yml pull
-# docker compose -f docker-compose.deploy.yml up -d --wait
+# Standalone deployment. Settings are stored next to this file in ./data.
 name: codex-free-service
-
-x-service: &service
-  image: shuanbaoai/codex-free-service:${IMAGE_TAG:-latest}
-  restart: unless-stopped
-  init: true
-  read_only: true
-  cap_drop: [ALL]
-  security_opt: [no-new-privileges:true]
-  stop_grace_period: 35s
 
 services:
   codex-free-service:
-    <<: *service
+    image: shuanbaoai/codex-free-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    # Only used at startup to prepare the bind mount and drop privileges.
+    cap_add: [CHOWN, SETGID, SETUID]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 35s
     environment:
-      INGRESS_HOST: codex-ingress
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SECURE_COOKIE: ${SECURE_COOKIE:-false}
     ports:
+      - "127.0.0.1:${API_PORT:-8788}:8080"
       - "127.0.0.1:${ADMIN_PORT:-8787}:8787"
     volumes:
-      - settings:/data
-    networks: [backend]
-
-  codex-ingress:
-    <<: *service
-    command: ["node", "src/ingress.mjs"]
-    depends_on:
-      codex-free-service:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3128/health').then(r=>process.exit(r.ok?0:1))"]
-      interval: 20s
-      timeout: 4s
-      retries: 3
-    networks: [entry, backend]
+      - ./data:/data
+    networks: [entry]
 
 networks:
   entry:
     name: ${ENTRY_NETWORK:-codex-entry}
-  backend: {}
-volumes:
-  settings: {}

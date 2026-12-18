@@ -7,7 +7,7 @@ const env = process.env;
 const dir = resolve(env.DATA_DIR || '.data');
 const settings = openSettings(dir, env.ADMIN_PASSWORD);
 const stats = {};
-const relay = createRelay(settings, stats, env.INGRESS_HOST || '127.0.0.1');
+const relay = createRelay(settings, stats);
 const admin = createAdmin(settings, stats, { secure: env.SECURE_COOKIE === 'true' });
 const host = env.HOST || '127.0.0.1';
 relay.listen(Number(env.PORT || 8080), host, () => console.log('Relay listening on', relay.address().port));

@@ -68,16 +68,15 @@ test('login, CSRF checks, proxy CRUD, persistent limits, credential protection a
   assert.equal((await call('login', { username: 'admin', password: 'new-secret-password' })).status, 200);
 });
 
-test('relay fails closed, checks TCP peer and rejects invalid bodies and unknown destinations', async t => {
+test('direct relay requires a bearer key, fails closed and records the socket peer', async t => {
   const { settings } = setup(t);
   const status = {};
   const auth = { authorization: 'Bearer test-key', 'content-type': 'application/json' };
-  const url = await listen(t, createRelay(settings, status, '127.0.0.1'));
-  const other = await listen(t, createRelay(settings, {}, '192.0.2.1'));
-  assert.equal((await fetch(other + '/v1/models', { headers: { ...auth, 'x-forwarded-for': '192.0.2.1' } })).status, 403);
+  const url = await listen(t, createRelay(settings, status));
   assert.equal((await fetch(url + '/health')).status, 200);
   assert.equal((await fetch(url + '/v1/models')).status, 401);
-  assert.equal((await fetch(url + '/v1/models', { headers: auth })).status, 503);
+  assert.equal((await fetch(url + '/v1/models', { headers: { ...auth, 'x-forwarded-for': '192.0.2.1' } })).status, 503);
+  assert.equal(status.last.peer, '127.0.0.1');
   settings.apply('proxy', { proxy, revision: 0 });
   const send = body => fetch(url + '/v1/responses', { method: 'POST', body, headers: auth });
   assert.equal((await send('{')).status, 400);

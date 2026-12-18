@@ -1,7 +1,7 @@
 {
   "name": "codex-free-service",
-  "version": "0.1.1",
-  "description": "OpenAI HTTP relay for Sub2API with a dedicated ingress proxy, selectable outbound proxies, SSE streaming and a web console",
+  "version": "0.2.0",
+  "description": "Single-container OpenAI HTTP relay for Sub2API with selectable outbound proxies, SSE streaming and a web console",
   "type": "module",
   "main": "./opencode.mjs",
   "exports": {
@@ -40,8 +40,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "start": "node src/main.mjs",
-    "ingress": "node src/ingress.mjs"
+    "start": "node src/main.mjs"
   },
   "author": {
     "name": "shuanbao0",

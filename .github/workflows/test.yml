@@ -17,5 +17,13 @@ jobs:
       - run: docker compose config --quiet
       - run: docker compose -f docker-compose.deploy.yml config --quiet
       - run: docker compose build
+      - name: Verify a fresh deployment and container recreation
+        run: |
+          mkdir "$RUNNER_TEMP/relay"
+          cp compose.yaml docker-compose.deploy.yml "$RUNNER_TEMP/relay/"
+          cd "$RUNNER_TEMP/relay"
+          bash "$GITHUB_WORKSPACE/test/compose-smoke.sh"
+      - name: Verify legacy volume migration
+        run: bash test/migration-smoke.sh
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun test test/adapter.test.mjs test/entries.test.mjs

@@ -7,7 +7,7 @@ on:
         description: Image tag (also publishes latest and sha-<commit>)
         type: string
         required: true
-        default: v0.1.1
+        default: v0.2.0
       push:
         description: Push to Docker Hub (uncheck for a build-only dry run)
         type: boolean
@@ -36,7 +36,7 @@ jobs:
           PUBLISH: ${{ inputs.push }}
         run: |
           if [[ ! "$IMAGE_TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ || "$IMAGE_TAG" == latest || "$IMAGE_TAG" == sha-* ]]; then
-            echo "::error::Provide a Docker tag such as v0.1.1. The latest and sha-* tags are reserved."
+            echo "::error::Provide a Docker tag such as v0.2.0. The latest and sha-* tags are reserved."
             exit 1
           fi
           if [[ "$PUBLISH" == true && "$GITHUB_REF" != refs/heads/main ]]; then
@@ -120,28 +120,5 @@ jobs:
           ref="$IMAGE:$IMAGE_TAG"
           test "$(docker image inspect "$ref" --format '{{.Architecture}}')" = "$ARCH"
           test "$(docker image inspect "$ref" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
-      - name: Check management UI and proxy chain without an OpenAI key
-        run: |
-          docker compose up -d --no-build --pull never --wait --wait-timeout 90
-          docker compose ps
-          curl -fsS http://127.0.0.1:8787/ | grep -q 'Codex Relay'
-          docker run --rm --pull never --network codex-entry -i "$IMAGE:$IMAGE_TAG" node --input-type=module <<'JS'
-          import assert from 'node:assert/strict';
-          import http from 'node:http';
-          import { once } from 'node:events';
-          const target = 'codex-free-service:8080';
-          const request = http.get({
-            hostname: 'codex-ingress', port: 3128, path: 'http://' + target + '/v1/models',
-            headers: { host: target, authorization: 'Bearer smoke-test' },
-            signal: AbortSignal.timeout(10000),
-          });
-          const [response] = await once(request, 'response');
-          let body = '';
-          for await (const chunk of response) body += chunk;
-          assert.equal(response.statusCode, 503);
-          assert.equal(JSON.parse(body).error.message, 'No active outbound proxy');
-          console.log('Ingress reached the relay. No active proxy, no upstream request.');
-          JS
-      - name: Remove temporary deployment
-        if: always()
-        run: docker compose down --volumes
+      - name: Verify direct requests and bind mount persistence
+        run: bash test/compose-smoke.sh

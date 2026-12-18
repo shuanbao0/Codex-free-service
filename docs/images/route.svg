@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="224" viewBox="0 0 1100 224" role="img" aria-labelledby="title desc">
-  <title id="title">Codex Relay 的两段代理</title>
-  <desc id="desc">Sub2API 经 codex-ingress 的 3128 端口访问 Codex Relay 的 8080 端口，服务通过选中的出口代理以 HTTPS 请求 OpenAI API。</desc>
+  <title id="title">Codex Relay 单容器转发</title>
+  <desc id="desc">Sub2API 通过自定义 Base URL 直接访问 Codex Relay 的 8080 端口，服务通过选中的出口代理以 HTTPS 请求 OpenAI API。</desc>
   <style>
     text { font: 16px system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; fill: #425f57; text-anchor:middle }
     .label { font-size:21px; font-weight:650; fill:#16332d }
@@ -9,27 +9,22 @@
     .icon { fill:none; stroke:#08745e; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round }
   </style>
   <rect x="1" y="1" width="1098" height="222" rx="14" fill="#f5f9f7" stroke="#dbe6e0"/>
-  <path class="path" d="M146 71H267l-7-7m7 7-7 7M363 71H499l-7-7m7 7-7 7M601 71H737l-7-7m7 7-7 7M833 71H954l-7-7m7 7-7 7"/>
+  <path class="path" d="M146 71H339l-7-7m7 7-7 7M443 71H656l-7-7m7 7-7 7M752 71H954l-7-7m7 7-7 7"/>
+  <text x="242" y="55">自定义 Base URL</text>
   <g transform="translate(100 71)">
     <circle r="35" fill="white" stroke="#c9ded6"/>
     <path class="icon" d="M-17 0 0-10 17 0 0 10ZM-17 8 0 18 17 8M-17-8 0-18 17-8"/>
     <text y="77" class="label">Sub2API</text>
-    <text y="106">选择账号和 Key</text>
+    <text y="106">账号代理留空</text>
   </g>
-  <g transform="translate(315 71)">
-    <circle r="35" fill="#e0f3ea"/>
-    <path class="icon" d="M0-18 15-12v11C15 9 6 15 0 19-6 15-15 9-15-1v-11ZM-7 0l5 5L8-6"/>
-    <text y="77" class="label">HTTP 入口代理</text>
-    <text y="106" class="host">codex-ingress:3128</text>
-  </g>
-  <g transform="translate(550 71)">
+  <g transform="translate(391 71)">
     <rect x="-36" y="-36" width="72" height="72" rx="19" fill="#08745e"/>
     <path d="M-19-4v-5q0-4 4-4h30l-8-8M19 4v5q0 4-4 4h-30l8 8" fill="none" stroke="white" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
     <circle r="4" fill="#9af3d0"/>
     <text y="77" class="label">Codex Relay</text>
-    <text y="106" class="host">codex-free-service:8080</text>
+    <text y="106" class="host">codex-free-service:8080/v1</text>
   </g>
-  <g transform="translate(785 71)">
+  <g transform="translate(704 71)">
     <circle r="35" fill="#e0f3ea"/>
     <g class="icon">
       <rect x="-16" y="-15" width="32" height="11" rx="3"/>

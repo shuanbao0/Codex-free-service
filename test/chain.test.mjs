@@ -10,7 +10,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openSettings } from '../src/settings.mjs';
 import { createRelay } from '../src/server.mjs';
-import { createIngress } from '../src/ingress.mjs';
 import { probe } from '../src/transport.mjs';
 
 function certs(dir) {
@@ -46,7 +45,7 @@ function tunnel(client, port, reply) {
   upstream.on('error', () => client.destroy());
 }
 
-test('Sub2API-style HTTP proxy → relay → authenticated CONNECT / SOCKS5 → local TLS server', { timeout: 20000 }, async t => {
+test('Direct Base URL → relay → authenticated CONNECT / SOCKS5 → local TLS server', { timeout: 20000 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'cfs-chain-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const settings = openSettings(dir);
@@ -82,12 +81,11 @@ test('Sub2API-style HTTP proxy → relay → authenticated CONNECT / SOCKS5 → 
   const proxy = { protocol: 'http', host: '127.0.0.1', port, name: 'A', username: 'user', password: 'p@ss:/%' };
   settings.apply('proxy', { proxy, revision: 0 });
   const stats = {};
-  const base = 'http://127.0.0.1:' + await listen(t, createRelay(settings, stats, '127.0.0.1', tls));
-  const ingress = await listen(t, createIngress(base));
-  async function send(path, data = {}, host = base) {
+  const relayPort = await listen(t, createRelay(settings, stats, tls));
+  async function send(path, data = {}) {
     const req = http.request({
-      hostname: '127.0.0.1', port: ingress, method: 'POST', path: host + path,
-      headers: { host: new URL(host).host, authorization: 'Bearer synthetic', 'content-type': 'application/json',
+      hostname: '127.0.0.1', port: relayPort, method: 'POST', path,
+      headers: { authorization: 'Bearer synthetic', 'content-type': 'application/json',
         'proxy-authorization': 'Basic entrance', cookie: 'private' },
     });
     req.end(JSON.stringify(data));
@@ -98,8 +96,8 @@ test('Sub2API-style HTTP proxy → relay → authenticated CONNECT / SOCKS5 → 
     for await (const chunk of res) chunks.push(chunk);
     return Buffer.concat(chunks).toString();
   }
-  assert.equal((await send('/admin/login')).statusCode, 403);
-  assert.equal((await send('/v1/responses', {}, 'http://example.org')).statusCode, 403);
+  assert.equal((await send('/admin/login')).statusCode, 404);
+  assert.equal((await send('http://example.org/v1/responses')).statusCode, 404);
   const res = await send('/v1/responses?trace_id=drop', { stream: true, input: 'hello', metadata: { private: true } });
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['x-request-id'], 'req-123');

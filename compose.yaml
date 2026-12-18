@@ -1,45 +1,14 @@
+# Source build, sharing the same runtime configuration as the published image.
 name: codex-free-service
-
-x-service: &service
-  image: codex-free-service:local
-  restart: unless-stopped
-  init: true
-  read_only: true
-  cap_drop: [ALL]
-  security_opt: [no-new-privileges:true]
-  stop_grace_period: 35s
 
 services:
   codex-free-service:
+    extends:
+      file: docker-compose.deploy.yml
+      service: codex-free-service
     build: .
-    <<: *service
-    environment:
-      INGRESS_HOST: codex-ingress
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      SECURE_COOKIE: ${SECURE_COOKIE:-false}
-    ports:
-      - "127.0.0.1:${ADMIN_PORT:-8787}:8787"
-    volumes:
-      - settings:/data
-    networks: [backend]
-
-  codex-ingress:
-    pull_policy: never
-    <<: *service
-    command: ["node", "src/ingress.mjs"]
-    depends_on:
-      codex-free-service:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3128/health').then(r=>process.exit(r.ok?0:1))"]
-      interval: 20s
-      timeout: 4s
-      retries: 3
-    networks: [entry, backend]
+    image: codex-free-service:local
 
 networks:
   entry:
     name: ${ENTRY_NETWORK:-codex-entry}
-  backend: {}
-volumes:
-  settings: {}
